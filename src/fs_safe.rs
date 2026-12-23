@@ -217,8 +217,8 @@ impl PluginFs {
         }
     }
 
-    /// Дописывает строку в конец файла (без автоматического перевода строки).
-    pub fn append_str(&self, relative: impl AsRef<Path>, content: &str) -> Result<SafeWrite> {
+    /// Дописывает сырые байты в конец файла (удобно для бинарного WAL и журналов).
+    pub fn append_bytes(&self, relative: impl AsRef<Path>, data: &[u8]) -> Result<SafeWrite> {
         let path = self.resolve(relative);
         if let Some(denied) = self.ensure_parent_dir(&path)? {
             return Ok(denied);
@@ -238,7 +238,7 @@ impl PluginFs {
             }
         };
 
-        if let Err(err) = file.write_all(content.as_bytes()) {
+        if let Err(err) = file.write_all(data) {
             if err.kind() == io::ErrorKind::PermissionDenied {
                 self.warn_once_write(&path);
                 return Ok(SafeWrite::PermissionDenied);
@@ -250,6 +250,11 @@ impl PluginFs {
         }
 
         Ok(SafeWrite::Written)
+    }
+
+    /// Дописывает строку в конец файла (без автоматического перевода строки).
+    pub fn append_str(&self, relative: impl AsRef<Path>, content: &str) -> Result<SafeWrite> {
+        self.append_bytes(relative, content.as_bytes())
     }
 
     /// Дописывает строку в конец файла с переводом строки `\n` (удобно для NDJSON-логов).
